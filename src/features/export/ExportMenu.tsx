@@ -14,6 +14,7 @@ function toScope(id: string | null): ExportScope {
     if (!id) return { kind: "catalogue" };
     if (id.startsWith("entitySet:")) return { kind: "entitySet", id };
     if (id.startsWith("entityType:")) return { kind: "entityType", id };
+    if (id.startsWith("complexType:")) return { kind: "complexType", id };
     if (id.startsWith("enumType:")) return { kind: "enumType", id };
     if (id.startsWith("action:") || id.startsWith("function:")) return { kind: "operation", id };
     return { kind: "catalogue" };
@@ -27,6 +28,8 @@ function scopeLabel(scope: ExportScope): string {
             return "Selected entity set";
         case "entityType":
             return "Selected entity type";
+        case "complexType":
+            return "Selected complex type";
         case "enumType":
             return "Selected enum type";
         case "operation":

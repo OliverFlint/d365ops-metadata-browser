@@ -85,27 +85,42 @@ export function createMetadataStore(transport: OperationsMetadataTransport = new
 
         async function runEnrichment(generation: number, snapshot: MetadataSnapshot): Promise<void> {
             set({ enrichmentStatus: "loading" });
+            try {
+                const serviceDocument = await loadServiceDocument(transport, snapshot.connection);
+                if (get().generation !== generation) return;
 
-            const serviceDocument = await loadServiceDocument(transport, snapshot.connection);
-            if (get().generation !== generation) return;
+                const rest = await loadRestMetadata(transport);
+                if (get().generation !== generation) return;
 
-            const rest = await loadRestMetadata(transport);
-            if (get().generation !== generation) return;
+                if (rest.status === "unavailable") {
+                    set((state) => ({ enrichmentStatus: "unavailable", diagnostics: [...state.diagnostics, ...serviceDocument.diagnostics, ...rest.diagnostics] }));
+                    return;
+                }
 
-            if (rest.status === "unavailable") {
-                set((state) => ({ enrichmentStatus: "unavailable", diagnostics: [...state.diagnostics, ...serviceDocument.diagnostics, ...rest.diagnostics] }));
-                return;
+                const applied = applyRestMetadata(snapshot.graph, rest);
+                if (get().generation !== generation) return;
+
+                set((state) => ({
+                    snapshot: state.snapshot ? { ...state.snapshot, graph: applied.graph, diagnostics: [...state.snapshot.diagnostics, ...applied.diagnostics] } : state.snapshot,
+                    index: buildSearchIndex(applied.graph),
+                    enrichmentStatus: rest.status === "partial" ? "partial" : "complete",
+                    diagnostics: [...state.diagnostics, ...serviceDocument.diagnostics, ...rest.diagnostics, ...applied.diagnostics],
+                }));
+            } catch (error) {
+                // Enrichment is optional (design section 3): a failure must never block core browsing.
+                if (get().generation !== generation) return;
+                set((state) => ({
+                    enrichmentStatus: "unavailable",
+                    diagnostics: [
+                        ...state.diagnostics,
+                        {
+                            severity: "warning",
+                            code: "enrichment-failed",
+                            message: `Optional enrichment failed: ${error instanceof Error ? error.message : String(error)}`,
+                        },
+                    ],
+                }));
             }
-
-            const applied = applyRestMetadata(snapshot.graph, rest);
-            if (get().generation !== generation) return;
-
-            set((state) => ({
-                snapshot: state.snapshot ? { ...state.snapshot, graph: applied.graph, diagnostics: [...state.snapshot.diagnostics, ...applied.diagnostics] } : state.snapshot,
-                index: buildSearchIndex(applied.graph),
-                enrichmentStatus: rest.status === "partial" ? "partial" : "complete",
-                diagnostics: [...state.diagnostics, ...serviceDocument.diagnostics, ...rest.diagnostics, ...applied.diagnostics],
-            }));
         }
 
         async function runLoad(generation: number, connection: OperationsConnectionContext | null): Promise<void> {
