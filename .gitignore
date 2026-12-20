@@ -1,0 +1,32 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+dist-ssr/
+*.tsbuildinfo
+
+# Test / coverage
+coverage/
+.vitest/
+test-results/
+
+# Local tooling scratch (reference material is never committed)
+.ref/
+.ref-full/
+
+# Editor / OS
+.vscode/*
+!.vscode/extensions.json
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+npm-debug.log*
+pnpm-debug.log*
+
+# Local env files (synthetic examples only)
+.env
+.env.*
+!.env.example

@@ -1,0 +1,146 @@
+{
+  "$schema": "https://app.kilo.ai/config.json",
+  "disabled_providers": [
+    "kilo"
+  ],
+  "share": "disabled",
+  "default_agent": "code",
+  "enabled_providers": [
+    "openai",
+    "openrouter"
+  ],
+  "model": "openai/gpt-6.2-sol",
+  "small_model": "openrouter/deepseek/deepseek-v4.1-flash",
+  "memory_model": "openai/gpt-6.2-sol",
+  "agent": {
+    "plan": {
+      "model": "openai/gpt-6.3-astra",
+      "variant": "high"
+    },
+    "code": {
+      "model": "openrouter/deepseek/deepseek-v4.1-flash"
+    },
+    "debug": {
+      "model": "openai/gpt-6.2-sol",
+      "variant": "high"
+    },
+    "ask": {
+      "model": "openrouter/deepseek/deepseek-v4.1-flash"
+    },
+    "review": {
+      "mode": "primary",
+      "description": "Independent, read-only code review",
+      "model": "openai/gpt-6.2-sol",
+      "prompt": "Review the current changes against the requested requirements and repository conventions. Prioritise correctness, security, privacy, maintainability, regressions and missing tests. Provide findings ordered by severity with file/line references and concrete corrective suggestions. Do not edit files, run shell commands, delegate tasks or disclose confidential data. Distinguish verified findings from assumptions.",
+      "permission": {
+        "edit": "deny",
+        "bash": "deny",
+        "task": "deny",
+        "webfetch": "deny",
+        "websearch": "deny"
+      }
+    }
+  },
+  "permission": {
+    "read": {
+      "*": "allow",
+      "*.env": "deny",
+      "**/*.env": "deny",
+      "*.env.*": "deny",
+      "**/*.env.*": "deny",
+      "*.tfstate": "deny",
+      "**/*.tfstate": "deny",
+      "*.tfstate.*": "deny",
+      "**/*.tfstate.*": "deny",
+      "*.tfvars": "deny",
+      "**/*.tfvars": "deny",
+      "*.tfvars.json": "deny",
+      "**/*.tfvars.json": "deny",
+      "*.tfplan": "deny",
+      "**/*.tfplan": "deny",
+      "*.pem": "deny",
+      "**/*.pem": "deny",
+      "*.key": "deny",
+      "**/*.key": "deny",
+      "*.pfx": "deny",
+      "**/*.pfx": "deny",
+      "*.p12": "deny",
+      "**/*.p12": "deny",
+      "*.snk": "deny",
+      "**/*.snk": "deny",
+      "*.kdbx": "deny",
+      "**/*.kdbx": "deny",
+      "*.publishsettings": "deny",
+      "**/*.publishsettings": "deny",
+      "local.settings.json": "deny",
+      "**/local.settings.json": "deny",
+      "appsettings.Production.json": "deny",
+      "**/appsettings.Production.json": "deny",
+      "secrets.json": "deny",
+      "**/secrets.json": "deny",
+      "NuGet.Config": "deny",
+      "**/NuGet.Config": "deny",
+      "nuget.config": "deny",
+      "**/nuget.config": "deny",
+      ".npmrc": "deny",
+      "**/.npmrc": "deny",
+      "secrets/**": "deny",
+      "**/secrets/**": "deny",
+      "credentials/**": "deny",
+      "**/credentials/**": "deny",
+      "production-data/**": "deny",
+      "**/production-data/**": "deny",
+      "data-exports/**": "deny",
+      "**/data-exports/**": "deny",
+      "database-backups/**": "deny",
+      "**/database-backups/**": "deny",
+      "logs/**": "deny",
+      "**/logs/**": "deny",
+      ".azure/**": "deny",
+      "**/.azure/**": "deny",
+      ".ssh/**": "deny",
+      "**/.ssh/**": "deny",
+      ".aws/**": "deny",
+      "**/.aws/**": "deny",
+      "*.env.example": "allow",
+      "**/*.env.example": "allow",
+      ".env": "deny",
+      "**/.env": "deny",
+      ".env.*": "deny",
+      "**/.env.*": "deny",
+      ".terraform/**": "deny",
+      "**/.terraform/**": "deny",
+      "crash.log": "deny",
+      "**/crash.log": "deny",
+      "crash.*.log": "deny",
+      "**/crash.*.log": "deny",
+      ".env.example": "allow",
+      "**/.env.example": "allow"
+    },
+    "external_directory": "allow",
+    "bash": "ask",
+    "grep": "ask",
+    "webfetch": "ask",
+    "websearch": "ask"
+  },
+  "provider": {
+    "openrouter": {
+      "models": {
+        "deepseek/deepseek-v4.1-flash": {
+          "options": {
+            "provider": {
+              "data_collection": "deny",
+              "zdr": true,
+              "only": [
+                "deepinfra",
+                "fireworks",
+                "baseten"
+              ],
+              "allow_fallbacks": true
+            }
+          }
+        }
+      }
+    }
+  }
+}

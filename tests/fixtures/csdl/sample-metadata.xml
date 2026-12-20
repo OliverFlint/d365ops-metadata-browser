@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Synthetic CSDL fixture. Shape follows a reduced live capture; identifiers describe public
+  F&O schema only. Not a complete or authoritative CSDL document.
+-->
+<edmx:Edmx Version="4.0" xmlns:edmx="http://docs.oasis-open.org/odata/ns/edmx">
+    <edmx:DataServices>
+        <Schema Namespace="Microsoft.Dynamics.DataEntities" xmlns="http://docs.oasis-open.org/odata/ns/edm">
+            <EntityType Name="CustomerV3">
+                <Key>
+                    <PropertyRef Name="dataAreaId" />
+                    <PropertyRef Name="CustomerAccount" />
+                </Key>
+                <Property Name="dataAreaId" Type="Edm.String" Nullable="false" MaxLength="4" />
+                <Property Name="CustomerAccount" Type="Edm.String" Nullable="false" />
+                <Property Name="CustomerGroupId" Type="Edm.String" />
+                <Property Name="SalesCurrencyCode" Type="Edm.String" />
+                <Property Name="OrganizationName" Type="Edm.String" />
+                <Property Name="CreditLimit" Type="Edm.Decimal" Precision="32" Scale="variable" />
+                <NavigationProperty Name="CustomerGroup" Type="Microsoft.Dynamics.DataEntities.CustomerGroup" Partner="Customers" />
+            </EntityType>
+            <EntityType Name="CustomerGroup">
+                <Key>
+                    <PropertyRef Name="dataAreaId" />
+                    <PropertyRef Name="CustomerGroupId" />
+                </Key>
+                <Property Name="dataAreaId" Type="Edm.String" Nullable="false" MaxLength="4" />
+                <Property Name="CustomerGroupId" Type="Edm.String" Nullable="false" />
+                <NavigationProperty Name="Customers" Type="Collection(Microsoft.Dynamics.DataEntities.CustomerV3)" Partner="CustomerGroup" />
+            </EntityType>
+            <EntityType Name="SystemNotification">
+                <Key>
+                    <PropertyRef Name="RuleId" />
+                </Key>
+                <Property Name="RuleId" Type="Edm.String" Nullable="false" />
+            </EntityType>
+            <EnumType Name="NoYes" UnderlyingType="Edm.Int32">
+                <Member Name="No" Value="0" />
+                <Member Name="Yes" Value="1" />
+            </EnumType>
+            <ComplexType Name="LogisticsAddress">
+                <Property Name="CountryRegionId" Type="Edm.String" />
+                <Property Name="Street" Type="Edm.String" />
+            </ComplexType>
+            <Action Name="GetInstalledModules" IsBound="true">
+                <Parameter Name="SystemNotification" Type="Collection(Microsoft.Dynamics.DataEntities.SystemNotification)" />
+                <ReturnType Type="Collection(Edm.String)" />
+            </Action>
+            <Function Name="FindCustomer" IsBound="true" IsComposable="true">
+                <Parameter Name="CustomerV3" Type="Microsoft.Dynamics.DataEntities.CustomerV3" />
+                <Parameter Name="accountNumber" Type="Edm.String" Nullable="false" />
+                <ReturnType Type="Microsoft.Dynamics.DataEntities.CustomerV3" />
+            </Function>
+            <EntityContainer Name="Default">
+                <EntitySet Name="CustomersV3" EntityType="Microsoft.Dynamics.DataEntities.CustomerV3">
+                    <NavigationPropertyBinding Path="CustomerGroup" Target="CustomerGroups" />
+                </EntitySet>
+                <EntitySet Name="CustomerGroups" EntityType="Microsoft.Dynamics.DataEntities.CustomerGroup" />
+                <EntitySet Name="SystemNotifications" EntityType="Microsoft.Dynamics.DataEntities.SystemNotification" />
+            </EntityContainer>
+        </Schema>
+    </edmx:DataServices>
+</edmx:Edmx>

@@ -1,0 +1,143 @@
+:root {
+    color-scheme: light dark;
+    --bg: #f5f3ee;
+    --surface: #fffefa;
+    --ink: #172c38;
+    --muted: #53656e;
+    --line: #c7cdc9;
+    --accent: #a64117;
+    --ok: #1f7a4d;
+    --warn: #a66a17;
+    --error: #a63017;
+    font-family: "Segoe UI", system-ui, sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+    :root {
+        --bg: #14232b;
+        --surface: #1b303b;
+        --ink: #f3f0e7;
+        --muted: #b1c1c8;
+        --line: #49606a;
+        --accent: #ffad79;
+        --ok: #6fce9c;
+        --warn: #e6b567;
+        --error: #ff8f79;
+    }
+}
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+}
+
+.app {
+    max-width: 1440px;
+    margin: 0 auto;
+    padding: 24px;
+}
+
+.app__bar {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+}
+
+.app__eyebrow {
+    margin: 0;
+    color: var(--accent);
+    font: 600 12px/1.4 Consolas, monospace;
+    letter-spacing: 0.13em;
+    text-transform: uppercase;
+}
+
+.app__title {
+    margin: 4px 0 0;
+    font-size: 22px;
+}
+
+.app__bar-actions {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.app__status {
+    padding: 2px 10px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    font-size: 12px;
+    text-transform: capitalize;
+}
+
+.app__status--ready {
+    color: var(--ok);
+}
+.app__status--error,
+.app__status--no-connection {
+    color: var(--error);
+}
+.app__status--stale {
+    color: var(--warn);
+}
+
+.app__muted {
+    color: var(--muted);
+}
+
+button {
+    font: inherit;
+    padding: 8px 16px;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    background: var(--ink);
+    color: var(--bg);
+    cursor: pointer;
+}
+
+button:disabled {
+    opacity: 0.5;
+    cursor: wait;
+}
+
+:focus-visible {
+    outline: 3px solid var(--accent);
+    outline-offset: 2px;
+}
+
+.app__counts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
+    margin: 24px 0;
+}
+
+.count {
+    min-width: 140px;
+    padding: 16px;
+    border: 1px solid var(--line);
+    border-top: 4px solid var(--ink);
+    background: var(--surface);
+}
+
+.count__value {
+    display: block;
+    font-size: 28px;
+    font-weight: 700;
+}
+
+.count__label {
+    color: var(--muted);
+    font-size: 13px;
+}
+
+.app__diagnostics ul {
+    padding-left: 18px;
+}

@@ -1,0 +1,21 @@
+{
+    "@odata.context": "https://erp.example/data/$metadata#DataEntities",
+    "value": [
+        {
+            "Name": "CustomersV3",
+            "EntitySetName": "CustomersV3",
+            "DataEntityName": "CustCustomerV3Entity",
+            "LabelId": "@SYS12345",
+            "IsPublic": "Yes",
+            "ConfigurationKey": "LedgerBasic"
+        },
+        {
+            "Name": "CustomerGroup",
+            "EntitySetName": "CustomerGroups",
+            "DataEntityName": "CustCustomerGroupEntity",
+            "LabelId": "@SYS12346",
+            "IsPublic": "Yes",
+            "ConfigurationKey": "LedgerBasic"
+        }
+    ]
+}
