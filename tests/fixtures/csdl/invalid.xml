@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Malformed XML: the CDATA section is never closed, so the document cannot be tokenised. -->
+<edmx:Edmx Version="4.0" xmlns:edmx="http://docs.oasis-open.org/odata/ns/edmx">
+    <edmx:DataServices>
+        <Schema Namespace="Contoso.Broken" xmlns="http://docs.oasis-open.org/odata/ns/edm">
+            <EntityType Name="Broken"><![CDATA[ unterminated
+        </Schema>
+    </edmx:DataServices>
+</edmx:Edmx>

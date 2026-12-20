@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Synthetic CSDL fixture exercising multiple schemas/aliases, inheritance, composite keys,
+  complex/collection types, enums, bound/unbound operations with overloads, navigation
+  bindings, unknown annotations and unresolved references. Identifiers are fictional.
+-->
+<edmx:Edmx Version="4.0" xmlns:edmx="http://docs.oasis-open.org/odata/ns/edmx">
+    <edmx:Reference Uri="https://example.invalid/external/$metadata">
+        <edmx:Include Namespace="External.Vocab" Alias="Ext" />
+    </edmx:Reference>
+    <edmx:DataServices>
+        <Schema Namespace="Contoso.Sales" Alias="S" xmlns="http://docs.oasis-open.org/odata/ns/edm">
+            <EntityType Name="Customer" Abstract="true">
+                <Key>
+                    <PropertyRef Name="CompanyId" />
+                    <PropertyRef Name="AccountId" />
+                </Key>
+                <Property Name="CompanyId" Type="Edm.String" Nullable="false" MaxLength="4" />
+                <Property Name="AccountId" Type="Edm.String" Nullable="false" MaxLength="max" />
+                <Property Name="CreditLimit" Type="Edm.Decimal" Precision="32" Scale="variable" />
+                <Property Name="Address" Type="Contoso.Common.Address" />
+                <NavigationProperty Name="Contacts" Type="Collection(Contoso.Sales.Contact)" Partner="Customer">
+                    <ReferentialConstraint Property="CompanyId" ReferencedProperty="CompanyId" />
+                </NavigationProperty>
+                <Annotation Term="Org.OData.Core.V1.Description" String="A sales customer." />
+                <Annotation Term="Contoso.Custom.V1.Flag" Bool="true" />
+            </EntityType>
+            <EntityType Name="RetailCustomer" BaseType="S.Customer">
+                <Property Name="LoyaltyTier" Type="S.LoyaltyTier" />
+            </EntityType>
+            <EntityType Name="Contact">
+                <Key>
+                    <PropertyRef Name="ContactId" />
+                </Key>
+                <Property Name="ContactId" Type="Edm.Guid" Nullable="false" />
+                <Property Name="CompanyId" Type="Edm.String" />
+                <NavigationProperty Name="Customer" Type="S.Customer" Partner="Contacts" />
+            </EntityType>
+            <ComplexType Name="Money">
+                <Property Name="Amount" Type="Edm.Decimal" Precision="19" Scale="2" />
+                <Property Name="Currency" Type="Edm.String" MaxLength="3" />
+            </ComplexType>
+            <EnumType Name="LoyaltyTier" UnderlyingType="Edm.Int32" IsFlags="true">
+                <Member Name="None" Value="0" />
+                <Member Name="Gold" Value="1" />
+            </EnumType>
+            <Action Name="Reset" IsBound="true">
+                <Parameter Name="bindingParameter" Type="Contoso.Sales.Customer" />
+                <Parameter Name="reason" Type="Edm.String" Nullable="false" />
+                <ReturnType Type="Edm.Boolean" />
+            </Action>
+            <Action Name="Reset" IsBound="true">
+                <Parameter Name="bindingParameter" Type="Collection(Contoso.Sales.Customer)" />
+            </Action>
+            <Function Name="TopCustomers" IsBound="false" IsComposable="true">
+                <Parameter Name="count" Type="Edm.Int32" />
+                <ReturnType Type="Collection(Contoso.Sales.Customer)" />
+            </Function>
+            <EntityContainer Name="Container">
+                <EntitySet Name="Customers" EntityType="Contoso.Sales.Customer">
+                    <NavigationPropertyBinding Path="Contacts" Target="Contacts" />
+                </EntitySet>
+                <EntitySet Name="Contacts" EntityType="Contoso.Sales.Contact" />
+                <EntitySet Name="Missing" EntityType="Contoso.Sales.DoesNotExist" />
+            </EntityContainer>
+            <Annotations Target="Contoso.Sales.Contact">
+                <Annotation Term="Org.OData.Core.V1.Description" String="A contact." />
+            </Annotations>
+        </Schema>
+        <Schema Namespace="Contoso.Common" xmlns="http://docs.oasis-open.org/odata/ns/edm">
+            <ComplexType Name="Address">
+                <Property Name="Street" Type="Edm.String" />
+                <Property Name="CountryRegionId" Type="Edm.String" MaxLength="2" />
+            </ComplexType>
+            <TypeDefinition Name="MoneyAmount" UnderlyingType="Edm.Decimal" />
+        </Schema>
+    </edmx:DataServices>
+</edmx:Edmx>
