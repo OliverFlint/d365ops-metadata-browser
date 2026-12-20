@@ -46,18 +46,22 @@ export function ExportMenu({
     graph,
     environmentUrl,
     selectedId,
+    rawXml,
 }: {
     graph: MetadataGraph;
     environmentUrl: string;
     selectedId: string | null;
+    rawXml?: string;
 }): JSX.Element {
     const [format, setFormat] = useState<ExportFormat>("json");
     const [includeEnvironment, setIncludeEnvironment] = useState(false);
+    const [includeRaw, setIncludeRaw] = useState(false);
     const [busy, setBusy] = useState(false);
 
     const scope = useMemo(() => toScope(selectedId), [selectedId]);
     const objectCount = scope.kind === "catalogue" ? allObjects(graph).length : 1;
     const empty = scope.kind === "catalogue" && objectCount === 0;
+    const hasRaw = typeof rawXml === "string" && rawXml.length > 0;
 
     async function onExport(): Promise<void> {
         setBusy(true);
@@ -67,6 +71,8 @@ export function ExportMenu({
                 scope,
                 graph,
                 environmentUrl: includeEnvironment ? environmentUrl : undefined,
+                rawXml,
+                includeRaw: includeRaw && hasRaw,
             });
             const filter = FORMATS.find((candidate) => candidate.value === format);
             const saved = await hostUtilities.saveFile(result.filename, result.content, filter ? [{ name: filter.label, extensions: filter.extensions }] : undefined);
@@ -95,6 +101,15 @@ export function ExportMenu({
             <label className="export-menu__checkbox">
                 <input type="checkbox" checked={includeEnvironment} onChange={(event) => setIncludeEnvironment(event.target.checked)} />
                 <span>Include environment URL</span>
+            </label>
+            <label className="export-menu__checkbox" title={hasRaw ? "Append the raw CSDL document (can be very large)" : "Raw metadata is not available"}>
+                <input
+                    type="checkbox"
+                    checked={includeRaw && hasRaw}
+                    disabled={!hasRaw}
+                    onChange={(event) => setIncludeRaw(event.target.checked)}
+                />
+                <span>Include raw metadata</span>
             </label>
             <button
                 type="button"

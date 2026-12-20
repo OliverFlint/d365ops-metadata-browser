@@ -38,7 +38,7 @@ export async function loadRestMetadata(transport: OperationsMetadataTransport, o
                 severity: optional ? "info" : "warning",
                 code: pages === 0 ? "rest-metadata-unavailable" : "rest-metadata-partial",
                 message: optional
-                    ? "REST metadata enrichment is unavailable or not permitted; core OData browsing is unaffected."
+                    ? "REST metadata enrichment is unavailable or not permitted by the Operations provider; core OData browsing is unaffected."
                     : `REST metadata enrichment failed (${isTransportError(error) ? error.message : String(error)}).`,
                 source: "rest-metadata",
                 detail: isTransportError(error) ? [error.requestId, error.code].filter(Boolean).join(" ") || undefined : undefined,

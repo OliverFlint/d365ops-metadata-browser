@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import type { Diagnostic, MetadataGraph } from "@/metadata/model";
+import type { EnrichmentStatus } from "@/metadata/enrichment/types";
 import type { LoadStatus } from "@/state/store";
 import { CopyButton } from "@/components/CopyButton";
 import { presentEnrichment, presentStatus } from "@/app/statusPresentation";
@@ -15,11 +16,13 @@ export function DiagnosticsPanel({
     diagnostics,
     lastSuccessfulAt,
     status,
+    enrichmentStatus,
 }: {
     graph: MetadataGraph | undefined;
     diagnostics: Diagnostic[];
     lastSuccessfulAt: string | null;
     status: LoadStatus;
+    enrichmentStatus: EnrichmentStatus;
 }): JSX.Element {
     const timings = useLoadTimings(status);
 
@@ -66,7 +69,7 @@ export function DiagnosticsPanel({
                 <dd>{timings.durationMs === null ? "Not measured" : `${timings.durationMs.toLocaleString()} ms`}</dd>
                 <dt>Enrichment</dt>
                 <dd>
-                    {presentEnrichment(diagnostics).symbol} {presentEnrichment(diagnostics).label}
+                    {presentEnrichment(enrichmentStatus).symbol} {presentEnrichment(enrichmentStatus).label}
                 </dd>
             </dl>
 

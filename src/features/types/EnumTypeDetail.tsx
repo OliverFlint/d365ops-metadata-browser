@@ -12,8 +12,23 @@ const TABS = [
     { id: "raw", label: "Raw metadata" },
 ];
 
-export function EnumTypeDetail({ object, rawXml }: { object: EnumTypeMetadata; rawXml: string }): JSX.Element {
-    const [activeTab, setActiveTab] = useState("overview");
+export function EnumTypeDetail({
+    object,
+    rawXml,
+    section,
+    onSectionChange,
+}: {
+    object: EnumTypeMetadata;
+    rawXml: string;
+    section: string | null;
+    onSectionChange: (section: string) => void;
+}): JSX.Element {
+    const [activeTab, setActiveTab] = useState(section ?? "overview");
+
+    const changeTab = (id: string): void => {
+        setActiveTab(id);
+        onSectionChange(id);
+    };
 
     return (
         <div className="detail">
@@ -25,7 +40,7 @@ export function EnumTypeDetail({ object, rawXml }: { object: EnumTypeMetadata; r
                 </div>
             </header>
 
-            <Tabs tabs={TABS} activeId={activeTab} onChange={setActiveTab} ariaLabel={`${object.name} views`} />
+            <Tabs tabs={TABS} activeId={activeTab} onChange={changeTab} ariaLabel={`${object.name} views`} />
 
             {activeTab === "overview" ? (
                 <div className="detail__panel" role="tabpanel" id="tabpanel-overview" aria-labelledby="tab-overview">
@@ -53,28 +68,30 @@ export function EnumTypeDetail({ object, rawXml }: { object: EnumTypeMetadata; r
                     {object.members.length === 0 ? (
                         <p className="muted">This enum declares no members.</p>
                     ) : (
-                        <table className="data-table">
-                            <thead>
-                                <tr>
-                                    <th scope="col">Member</th>
-                                    <th scope="col">Value</th>
-                                    <th scope="col">Annotations</th>
-                                    <th scope="col">Copy</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {object.members.map((member) => (
-                                    <tr key={member.name}>
-                                        <th scope="row">{member.name}</th>
-                                        <td>{String(member.value)}</td>
-                                        <td>{member.annotations.length === 0 ? "—" : member.annotations.map((a) => a.term).join(", ")}</td>
-                                        <td>
-                                            <CopyButton value={member.name} label="Copy" title={`Copy enum member "${member.name}"`} />
-                                        </td>
+                        <div className="table-scroll">
+                            <table className="data-table">
+                                <thead>
+                                    <tr>
+                                        <th scope="col">Member</th>
+                                        <th scope="col">Value</th>
+                                        <th scope="col">Annotations</th>
+                                        <th scope="col">Copy</th>
                                     </tr>
-                                ))}
-                            </tbody>
-                        </table>
+                                </thead>
+                                <tbody>
+                                    {object.members.map((member) => (
+                                        <tr key={member.name}>
+                                            <th scope="row">{member.name}</th>
+                                            <td>{String(member.value)}</td>
+                                            <td>{member.annotations.length === 0 ? "—" : member.annotations.map((a) => a.term).join(", ")}</td>
+                                            <td>
+                                                <CopyButton value={member.name} label="Copy" title={`Copy enum member "${member.name}"`} />
+                                            </td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
                     )}
                 </div>
             ) : null}

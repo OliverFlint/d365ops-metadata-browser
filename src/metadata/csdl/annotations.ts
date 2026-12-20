@@ -1,4 +1,5 @@
 import type { Annotation, MetadataSource } from "@/metadata/model";
+import { isFnoAnnotationTerm } from "@/metadata/model";
 import { attr, getChildren, type XmlNode } from "./xml";
 
 /**
@@ -41,6 +42,7 @@ const KNOWN_TERM_PREFIXES = [
 ] as const;
 
 export function isKnownAnnotationTerm(term: string): boolean {
+    if (isFnoAnnotationTerm(term)) return true;
     return KNOWN_TERM_PREFIXES.some((prefix) => term === prefix || term.startsWith(`${prefix}.`));
 }
 
@@ -88,6 +90,42 @@ function scalarValue(node: XmlNode): string | undefined {
             const text = (child as XmlNode)["#text"];
             if (typeof text === "string") return text;
         }
+    }
+    return collectionValue(node);
+}
+
+/** A `Collection` child (e.g. F&O `LookupGroup`) is flattened to a comma-separated value. */
+function collectionValue(node: XmlNode): string | undefined {
+    const collection = node["Collection"];
+    if (collection === undefined || collection === null) return undefined;
+    const values: string[] = [];
+    for (const entry of toArray(collection)) {
+        if (typeof entry === "string") {
+            values.push(entry);
+            continue;
+        }
+        if (!entry || typeof entry !== "object") continue;
+        for (const [name, value] of Object.entries(entry)) {
+            if (name.startsWith("@_") || name === "#text") continue;
+            for (const item of toArray(value)) {
+                const text = textOf(item);
+                if (text !== undefined) values.push(text);
+            }
+        }
+    }
+    return values.length > 0 ? values.join(", ") : undefined;
+}
+
+function toArray(value: unknown): unknown[] {
+    return Array.isArray(value) ? value : [value];
+}
+
+function textOf(value: unknown): string | undefined {
+    if (typeof value === "string") return value;
+    if (typeof value === "number" || typeof value === "boolean") return String(value);
+    if (value && typeof value === "object" && !Array.isArray(value)) {
+        const text = (value as XmlNode)["#text"];
+        if (typeof text === "string") return text;
     }
     return undefined;
 }

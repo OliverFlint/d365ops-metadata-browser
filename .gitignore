@@ -15,6 +15,12 @@ test-results/
 .ref/
 .ref-full/
 
+# WP0 live captures (raw, un-sanitised provider responses)
+.wp0-captures/
+
+# Metadata exports saved from the running tool
+/operations-metadata-*
+
 # Editor / OS
 .vscode/*
 !.vscode/extensions.json

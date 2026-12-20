@@ -137,10 +137,11 @@ button {
 .app {
     display: flex;
     flex-direction: column;
-    min-height: 100%;
+    height: 100%;
     max-width: 1600px;
     margin: 0 auto;
     padding: 16px 20px 0;
+    overflow: hidden;
 }
 
 .app__bar {
@@ -197,6 +198,7 @@ button {
 .app__body {
     display: grid;
     grid-template-columns: minmax(240px, 320px) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
     gap: 16px;
     flex: 1;
     min-height: 0;
@@ -213,7 +215,7 @@ button {
     display: flex;
     flex-direction: column;
     height: 100%;
-    min-height: 320px;
+    min-height: 0;
     border: 1px solid var(--line);
     border-radius: 6px;
     background: var(--surface);
@@ -237,7 +239,90 @@ button {
 }
 
 .app__detail {
-    overflow: auto;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+.app__detail-view {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: hidden;
+}
+
+.detail-host {
+    height: 100%;
+}
+
+/* ---------- Main-panel object tabs ---------- */
+
+.detail-tabs {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex: none;
+    overflow-x: auto;
+    padding-bottom: 10px;
+}
+
+.detail-tabs__item {
+    display: inline-flex;
+    align-items: center;
+    flex: none;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--surface);
+}
+
+.detail-tabs__item--active {
+    border-color: var(--accent);
+    box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.detail-tabs__tab {
+    max-width: 220px;
+    padding: 6px 4px 6px 12px;
+    border: 0;
+    background: none;
+    color: var(--muted);
+    font: inherit;
+    cursor: pointer;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.detail-tabs__item--active .detail-tabs__tab {
+    color: var(--ink);
+    font-weight: 600;
+}
+
+.detail-tabs__close {
+    padding: 2px 7px;
+    border: 0;
+    border-radius: 999px;
+    background: none;
+    color: var(--muted);
+    font-size: 14px;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.detail-tabs__close:hover {
+    background: var(--bg);
+    color: var(--ink);
+}
+
+.detail-tabs__close-all {
+    flex: none;
+    margin-left: 4px;
+    padding: 6px 12px;
+    border: 1px dashed var(--line);
+    border-radius: 999px;
+    background: none;
+    color: var(--muted);
+    font: inherit;
+    cursor: pointer;
 }
 
 /* ---------- Explorer tree ---------- */
@@ -323,6 +408,10 @@ button {
 /* ---------- Detail ---------- */
 
 .detail {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-height: 0;
     border: 1px solid var(--line);
     border-radius: 6px;
     background: var(--surface);
@@ -342,6 +431,7 @@ button {
     justify-content: space-between;
     gap: 16px;
     flex-wrap: wrap;
+    flex: none;
 }
 
 .detail__title {
@@ -367,7 +457,14 @@ button {
     font-size: 12px;
 }
 
+/* The panel is a flex column so a grid's scroll wrapper (`.table-wrap` / `.table-scroll` /
+   `.navigation`) can fill it and own the scrollbar. Non-table tabs scroll in the panel itself. */
 .detail__panel {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: auto;
     padding-top: 12px;
 }
 
@@ -377,6 +474,7 @@ button {
     display: flex;
     gap: 4px;
     flex-wrap: wrap;
+    flex: none;
     margin-top: 12px;
     border-bottom: 1px solid var(--line);
 }
@@ -447,14 +545,28 @@ button {
 
 /* ---------- Tables ---------- */
 
+/* A grid's scroll wrapper: fills the panel and owns the vertical scrollbar, so the pinned
+   column header stays above the scrolling rows (this is the structure that works). */
 .table-wrap {
-    overflow-x: auto;
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: hidden;
+}
+
+.table-scroll,
+.navigation {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: auto;
 }
 
 .table-toolbar {
     display: flex;
     align-items: center;
     gap: 12px;
+    flex: none;
     margin-bottom: 8px;
 }
 
@@ -470,20 +582,30 @@ button {
 
 .data-table {
     width: 100%;
-    border-collapse: collapse;
+    /* `separate` (not `collapse`): with collapsed borders Chromium paints a sticky header's
+       background beneath the scrolling rows, so the pinned header appears transparent. */
+    border-collapse: separate;
+    border-spacing: 0;
+    border-top: 1px solid var(--line);
+    border-left: 1px solid var(--line);
     font-size: 13px;
 }
 
 .data-table th,
 .data-table td {
     padding: 6px 10px;
-    border: 1px solid var(--line);
+    border-right: 1px solid var(--line);
+    border-bottom: 1px solid var(--line);
     text-align: left;
     vertical-align: top;
 }
 
 .data-table thead th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
     background: var(--surface-alt);
+    background-clip: padding-box;
     font-size: 12px;
     text-transform: uppercase;
     letter-spacing: 0.04em;
@@ -509,6 +631,40 @@ button {
     font: inherit;
     text-transform: inherit;
     letter-spacing: inherit;
+}
+
+.table-note {
+    flex: none;
+    margin: 8px 0 0;
+    font-size: 12px;
+}
+
+/* ---------- F&O annotation chips ---------- */
+
+.fno-summary {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    max-width: 320px;
+}
+
+.fno-chip {
+    display: inline-block;
+    max-width: 240px;
+    padding: 1px 6px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--surface-alt);
+    font-size: 11px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    vertical-align: top;
+}
+
+.fno-chip--more {
+    color: var(--muted);
+    font-weight: 600;
 }
 
 /* ---------- Annotations & diagnostics ---------- */
@@ -549,6 +705,8 @@ button {
     border-radius: 6px;
     background: var(--surface);
     padding: 16px;
+    min-height: 0;
+    overflow: auto;
 }
 
 .diagnostics__header {
@@ -932,12 +1090,32 @@ button {
 /* ---------- Responsive ---------- */
 
 @media (max-width: 900px) {
+    .app {
+        height: auto;
+        min-height: 100%;
+        overflow: visible;
+    }
+
     .app__body {
         grid-template-columns: 1fr;
+        grid-template-rows: none;
+        overflow: visible;
     }
 
     .explorer {
         min-height: 220px;
         max-height: 320px;
+    }
+
+    .app__detail {
+        overflow: visible;
+    }
+
+    .app__detail-view {
+        overflow: visible;
+    }
+
+    .diagnostics {
+        overflow: visible;
     }
 }

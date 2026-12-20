@@ -24,6 +24,12 @@ export function formatScalar(value: number | string | undefined): string {
     return value === undefined ? "—" : String(value);
 }
 
+/** Tri-state flag display for a declared annotation: explicit Yes/No, or "—" when absent. */
+export function formatFlag(value: boolean | undefined): string {
+    if (value === undefined) return "—";
+    return value ? "Yes" : "No";
+}
+
 /** Simple (unqualified) name for a fully qualified metadata name. */
 export function simpleName(qualifiedName: string): string {
     const index = qualifiedName.lastIndexOf(".");

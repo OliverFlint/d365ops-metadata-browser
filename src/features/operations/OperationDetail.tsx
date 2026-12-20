@@ -17,17 +17,26 @@ export function OperationDetail({
     object,
     graph,
     rawXml,
+    section,
+    onSectionChange,
     onNavigate,
 }: {
     object: OperationMetadata;
     graph: MetadataGraph;
     rawXml: string;
+    section: string | null;
+    onSectionChange: (section: string) => void;
     onNavigate: (id: string) => void;
 }): JSX.Element {
-    const [activeTab, setActiveTab] = useState("overview");
+    const [activeTab, setActiveTab] = useState(section ?? "overview");
     const typeIndex = useMemo(() => buildTypeIndex(graph), [graph]);
     const bindingTarget = object.bindingType ? typeIndex.get(object.bindingType.qualifiedName) : undefined;
     const returnTarget = object.returnType ? typeIndex.get(object.returnType.qualifiedName) : undefined;
+
+    const changeTab = (id: string): void => {
+        setActiveTab(id);
+        onSectionChange(id);
+    };
 
     return (
         <div className="detail">
@@ -42,7 +51,7 @@ export function OperationDetail({
                 </p>
             </header>
 
-            <Tabs tabs={TABS} activeId={activeTab} onChange={setActiveTab} ariaLabel={`${object.name} views`} />
+            <Tabs tabs={TABS} activeId={activeTab} onChange={changeTab} ariaLabel={`${object.name} views`} />
 
             {activeTab === "overview" ? (
                 <div className="detail__panel" role="tabpanel" id="tabpanel-overview" aria-labelledby="tab-overview">
@@ -106,26 +115,28 @@ export function OperationDetail({
                     {object.parameters.length === 0 ? (
                         <p className="muted">This operation declares no parameters.</p>
                     ) : (
-                        <table className="data-table">
-                            <thead>
-                                <tr>
-                                    <th scope="col">Parameter</th>
-                                    <th scope="col">Type</th>
-                                    <th scope="col">Nullable</th>
-                                    <th scope="col">Binding parameter</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {object.parameters.map((parameter) => (
-                                    <tr key={parameter.name}>
-                                        <th scope="row">{parameter.name}</th>
-                                        <td>{formatType(parameter.type)}</td>
-                                        <td>{formatNullable(parameter.nullable)}</td>
-                                        <td>{parameter.bindingType ? formatType(parameter.bindingType) : "—"}</td>
+                        <div className="table-scroll">
+                            <table className="data-table">
+                                <thead>
+                                    <tr>
+                                        <th scope="col">Parameter</th>
+                                        <th scope="col">Type</th>
+                                        <th scope="col">Nullable</th>
+                                        <th scope="col">Binding parameter</th>
                                     </tr>
-                                ))}
-                            </tbody>
-                        </table>
+                                </thead>
+                                <tbody>
+                                    {object.parameters.map((parameter) => (
+                                        <tr key={parameter.name}>
+                                            <th scope="row">{parameter.name}</th>
+                                            <td>{formatType(parameter.type)}</td>
+                                            <td>{formatNullable(parameter.nullable)}</td>
+                                            <td>{parameter.bindingType ? formatType(parameter.bindingType) : "—"}</td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
                     )}
                 </div>
             ) : null}

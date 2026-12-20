@@ -1,5 +1,5 @@
-import type { Diagnostic } from "@/metadata/model";
 import type { LoadStatus } from "@/state/store";
+import type { EnrichmentStatus } from "@/metadata/enrichment/types";
 import { formatTimestamp } from "@/features/detail/format";
 import { presentEnrichment, presentStatus } from "./statusPresentation";
 
@@ -7,14 +7,14 @@ import { presentEnrichment, presentStatus } from "./statusPresentation";
 export function StatusBar({
     status,
     retrievedAt,
-    diagnostics,
+    enrichmentStatus,
 }: {
     status: LoadStatus;
     retrievedAt: string | null;
-    diagnostics: Diagnostic[];
+    enrichmentStatus: EnrichmentStatus;
 }): JSX.Element {
     const odata = presentStatus(status);
-    const enrichment = presentEnrichment(diagnostics);
+    const enrichment = presentEnrichment(enrichmentStatus);
 
     return (
         <footer className="status-bar" aria-label="Status bar">

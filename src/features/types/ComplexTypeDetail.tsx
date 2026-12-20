@@ -19,15 +19,24 @@ export function ComplexTypeDetail({
     object,
     graph,
     rawXml,
+    section,
+    onSectionChange,
     onNavigate,
 }: {
     object: ComplexTypeMetadata;
     graph: MetadataGraph;
     rawXml: string;
+    section: string | null;
+    onSectionChange: (section: string) => void;
     onNavigate: (id: string) => void;
 }): JSX.Element {
-    const [activeTab, setActiveTab] = useState("overview");
+    const [activeTab, setActiveTab] = useState(section ?? "overview");
     const typeIndex = useMemo(() => buildTypeIndex(graph), [graph]);
+
+    const changeTab = (id: string): void => {
+        setActiveTab(id);
+        onSectionChange(id);
+    };
 
     return (
         <div className="detail">
@@ -39,7 +48,7 @@ export function ComplexTypeDetail({
                 </div>
             </header>
 
-            <Tabs tabs={TABS} activeId={activeTab} onChange={setActiveTab} ariaLabel={`${object.name} views`} />
+            <Tabs tabs={TABS} activeId={activeTab} onChange={changeTab} ariaLabel={`${object.name} views`} />
 
             {activeTab === "overview" ? (
                 <div className="detail__panel" role="tabpanel" id="tabpanel-overview" aria-labelledby="tab-overview">
@@ -72,7 +81,9 @@ export function ComplexTypeDetail({
 
             {activeTab === "navigation" ? (
                 <div className="detail__panel" role="tabpanel" id="tabpanel-navigation" aria-labelledby="tab-navigation">
-                    <NavigationTable properties={object.navigationProperties} typeIndex={typeIndex} onNavigate={onNavigate} />
+                    <div className="navigation">
+                        <NavigationTable properties={object.navigationProperties} typeIndex={typeIndex} onNavigate={onNavigate} />
+                    </div>
                 </div>
             ) : null}
 

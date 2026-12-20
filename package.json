@@ -30,6 +30,9 @@
         "typecheck": "tsc --noEmit",
         "test": "vitest run",
         "test:watch": "vitest",
+        "wp0:smoke": "vitest run tests/integration/live/metadata-capture.smoke.test.ts",
+        "wp0:sanitize": "node scripts/sanitize-csdl.mjs",
+        "wp0:generate": "node scripts/generate-large-fixture.mjs",
         "lint": "eslint . --ext .ts,.tsx --max-warnings 0"
     },
     "dependencies": {

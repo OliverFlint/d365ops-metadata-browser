@@ -168,12 +168,12 @@ describe("metadata store lifecycle", () => {
         expect(await pending).toBeNull();
     });
 
-    it("runs optional REST enrichment after a successful load", async () => {
+    it("runs optional REST enrichment after a successful load when enabled", async () => {
         const transport = new MockTransport(connectionA);
         transport.setRoute("$metadata", { body: XML });
         transport.setRoute("", { body: { value: [{ name: "CustomersV3", kind: "EntitySet", url: "CustomersV3" }] } });
         transport.setRoute("Metadata/DataEntities", { body: { value: [{ EntitySetName: "CustomersV3", DataEntityName: "CustCustomerV3Entity" }] } });
-        const store = createMetadataStore(transport);
+        const store = createMetadataStore(transport, { enrichment: true });
 
         await store.getState().initialise();
 
@@ -181,5 +181,71 @@ describe("metadata store lifecycle", () => {
             expect(store.getState().enrichmentStatus).toBe("complete");
         });
         expect(store.getState().snapshot?.graph.entitySets).toHaveLength(0);
+    });
+
+    it("does not attempt enrichment by default (opt-in)", async () => {
+        const transport = new MockTransport(connectionA);
+        transport.setRoute("$metadata", { body: XML });
+        transport.setRoute("Metadata/DataEntities", { body: { value: [] } });
+        const store = createMetadataStore(transport);
+
+        await store.getState().initialise();
+
+        expect(store.getState().status).toBe("ready");
+        expect(store.getState().enrichmentEnabled).toBe(false);
+        expect(store.getState().enrichmentStatus).toBe("idle");
+        expect(transport.requestCount("Metadata/DataEntities")).toBe(0);
+    });
+
+    it("attempts enrichment at most once per connection and caches the outcome", async () => {
+        const transport = new MockTransport(connectionA);
+        transport.setRoute("$metadata", { body: XML });
+        transport.setRoute("", { body: { value: [] } });
+        transport.setRoute("Metadata/DataEntities", { error: { message: "not available through the provider", status: 404 } });
+        const store = createMetadataStore(transport, { enrichment: true });
+
+        await store.getState().initialise();
+        await vi.waitFor(() => expect(store.getState().enrichmentStatus).toBe("unavailable"));
+
+        await store.getState().refresh();
+
+        expect(transport.requestCount("Metadata/DataEntities")).toBe(1);
+        expect(store.getState().enrichmentStatus).toBe("unavailable");
+        expect(store.getState().diagnostics.some((diagnostic) => diagnostic.source === "rest-metadata")).toBe(true);
+    });
+
+    it("keeps cached enrichment applied across a refresh", async () => {
+        const transport = new MockTransport(connectionA);
+        transport.setRoute("$metadata", { body: XML });
+        transport.setRoute("", { body: { value: [] } });
+        transport.setRoute("Metadata/DataEntities", { body: { value: [{ EntitySetName: "CustomersV3", DataEntityName: "CustCustomerV3Entity" }] } });
+        const store = createMetadataStore(transport, { enrichment: true });
+
+        await store.getState().initialise();
+        await vi.waitFor(() => expect(store.getState().enrichmentStatus).toBe("complete"));
+
+        await store.getState().refresh();
+
+        // The re-parse replaces the snapshot; cached enrichment must be re-applied, not dropped.
+        expect(store.getState().enrichmentStatus).toBe("complete");
+        expect(store.getState().diagnostics.some((diagnostic) => diagnostic.code === "rest-metadata-applied")).toBe(true);
+        expect(transport.requestCount("Metadata/DataEntities")).toBe(1);
+    });
+
+    it("clears enrichment reporting when disabled", async () => {
+        const transport = new MockTransport(connectionA);
+        transport.setRoute("$metadata", { body: XML });
+        transport.setRoute("", { body: { value: [] } });
+        transport.setRoute("Metadata/DataEntities", { body: { value: [] } });
+        const store = createMetadataStore(transport, { enrichment: true });
+
+        await store.getState().initialise();
+        await vi.waitFor(() => expect(store.getState().enrichmentStatus).toBe("complete"));
+
+        store.getState().setEnrichmentEnabled(false);
+
+        expect(store.getState().enrichmentEnabled).toBe(false);
+        expect(store.getState().enrichmentStatus).toBe("idle");
+        expect(store.getState().diagnostics.some((diagnostic) => diagnostic.source === "rest-metadata")).toBe(false);
     });
 });

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { exportMetadata } from "@/metadata/export/exporters";
-import type { MetadataGraph } from "@/metadata/model";
+import { FNO_ANNOTATION_NAMESPACE } from "@/metadata/model";
+import type { Annotation, MetadataGraph } from "@/metadata/model";
 
 const graph: MetadataGraph = {
     version: "1.0.0",
@@ -167,5 +168,65 @@ describe("export service", () => {
     it("does not include credentials or record values", () => {
         const result = exportMetadata({ format: "json", scope: { kind: "catalogue" }, graph, generatedAt: "t" });
         expect(result.content).not.toMatch(/password|token|secret|authorization/i);
+    });
+
+    it("includes the detail shown in the panel tabs for an entity set scope", () => {
+        const result = exportMetadata({ format: "json", scope: { kind: "entitySet", id: "entitySet:Default.CustomersV3" }, graph, generatedAt: "t" });
+        const view = JSON.parse(result.content).objects[0];
+        expect(view.resolvedEntityType).toBe("NS.CustomerV3");
+        expect(view.fields).toHaveLength(4);
+        expect(view.keys.map((key: { name: string }) => key.name)).toEqual(["dataAreaId", "CustomerAccount"]);
+        expect(view.keys[0].declared).toBe("declared");
+        expect(view.navigation).toHaveLength(1);
+        expect(view.navigationBindings).toEqual([{ path: "CustomerGroup", target: "CustomerGroups" }]);
+        expect(view.overview).toContainEqual({ label: "Relative endpoint", value: "/data/CustomersV3" });
+    });
+
+    it("surfaces recognised F&O annotations as dedicated field columns", () => {
+        const fnoAnnotations: Annotation[] = [
+            { term: `${FNO_ANNOTATION_NAMESPACE}.IsRequired`, value: "true", kind: "term", provenance: "odata-csdl" },
+            { term: `${FNO_ANNOTATION_NAMESPACE}.IsReadOnly`, value: "false", kind: "term", provenance: "odata-csdl" },
+            { term: `${FNO_ANNOTATION_NAMESPACE}.AXType`, value: `${FNO_ANNOTATION_NAMESPACE}.AXType/String`, kind: "term", provenance: "odata-csdl" },
+        ];
+        const fnoGraph: MetadataGraph = {
+            ...graph,
+            entityTypes: [
+                {
+                    ...graph.entityTypes[0],
+                    properties: [{ name: "CustomerAccount", type: { qualifiedName: "Edm.String", isCollection: false }, nullable: false, annotations: fnoAnnotations, provenance: [] }],
+                },
+            ],
+        };
+
+        const json = JSON.parse(exportMetadata({ format: "json", scope: { kind: "entityType", id: "entityType:NS.CustomerV3" }, graph: fnoGraph, generatedAt: "t" }).content);
+        const field = json.objects[0].fields[0];
+        expect(field.fnoRequired).toBe(true);
+        expect(field.fnoReadOnly).toBe(false);
+        expect(field.fnoAnnotations).toContainEqual({ label: "AX type", value: "String" });
+
+        const csv = exportMetadata({ format: "csv", scope: { kind: "entityType", id: "entityType:NS.CustomerV3" }, graph: fnoGraph });
+        expect(csv.content).toContain("Required: Yes");
+        expect(csv.content).toContain("requiredFno");
+    });
+
+    it("appends the raw CSDL only when explicitly requested", () => {
+        const withRaw = exportMetadata({ format: "json", scope: { kind: "catalogue" }, graph, generatedAt: "t", rawXml: "<edmx:Edmx/>", includeRaw: true });
+        expect(JSON.parse(withRaw.content).rawMetadata).toBe("<edmx:Edmx/>");
+
+        const withoutRaw = exportMetadata({ format: "json", scope: { kind: "catalogue" }, graph, generatedAt: "t", rawXml: "<edmx:Edmx/>" });
+        expect(JSON.parse(withoutRaw.content).rawMetadata).toBeUndefined();
+        expect(withoutRaw.content).not.toContain("edmx:Edmx");
+
+        const markdown = exportMetadata({ format: "markdown", scope: { kind: "catalogue" }, graph, rawXml: "<edmx:Edmx/>", includeRaw: true });
+        expect(markdown.content).toContain("```xml");
+    });
+
+    it("renders keys, fields and F&O columns in Markdown", () => {
+        const result = exportMetadata({ format: "markdown", scope: { kind: "entityType", id: "entityType:NS.CustomerV3" }, graph });
+        expect(result.content).toContain("### Overview");
+        expect(result.content).toContain("### Keys");
+        expect(result.content).toContain("### Fields");
+        expect(result.content).toContain("Required (F&O)");
+        expect(result.content).toContain("### Navigation");
     });
 });

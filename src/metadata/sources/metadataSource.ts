@@ -2,6 +2,7 @@ import type { OperationsConnectionContext, OperationsMetadataTransport } from "@
 import { classifyTransportError, isOptionalEndpointUnavailable, isTransportError, withGetRetry } from "@/infrastructure/pptb";
 import { parseCsdl } from "@/metadata/csdl/parseCsdl";
 import type { Diagnostic, MetadataGraph, MetadataSource } from "@/metadata/model";
+import type { SearchIndex } from "@/metadata/search/searchIndex";
 
 /**
  * OData metadata acquisition and orchestration (design section 3).
@@ -23,8 +24,23 @@ export interface MetadataSnapshot {
 
 export interface LoadMetadataResult {
     snapshot?: MetadataSnapshot;
+    /** Search index produced while parsing; present when an off-thread parser is supplied. */
+    index?: SearchIndex;
     diagnostics: Diagnostic[];
 }
+
+/** Result of parsing a CSDL document, including the search index built alongside the graph. */
+export interface ParseOutcome {
+    graph: MetadataGraph;
+    diagnostics: Diagnostic[];
+    index?: SearchIndex;
+}
+
+/**
+ * Pluggable parse step. The store injects an off-thread engine (Web Worker) here; tests and the
+ * default path parse in-process. Kept minimal so the pure parser stays testable on its own.
+ */
+export type MetadataParser = (xml: string, source?: MetadataSource) => Promise<ParseOutcome>;
 
 export interface ServiceDocumentVerification {
     /** True when the service document was retrieved and parsed. */
@@ -70,6 +86,7 @@ export async function loadODataMetadata(
     transport: OperationsMetadataTransport,
     generation: number,
     resolvedConnection?: OperationsConnectionContext | null,
+    parser?: MetadataParser,
 ): Promise<LoadMetadataResult> {
     const connection = resolvedConnection === undefined ? await transport.getConnection() : resolvedConnection;
     if (!connection) {
@@ -87,17 +104,24 @@ export async function loadODataMetadata(
     try {
         const response = await withGetRetry(() => transport.get("$metadata", { accept: "application/xml" }));
         const rawXml = typeof response.body === "string" ? response.body : String(response.body ?? "");
-        const { graph, diagnostics } = parseCsdl(rawXml, { source: "odata-csdl" });
+        let outcome: ParseOutcome;
+        if (parser) {
+            outcome = await parser(rawXml, "odata-csdl");
+        } else {
+            const parsed = parseCsdl(rawXml, { source: "odata-csdl" });
+            outcome = { graph: parsed.graph, diagnostics: parsed.diagnostics };
+        }
         return {
             snapshot: {
                 generation,
                 connection,
                 retrievedAt: new Date().toISOString(),
-                graph,
+                graph: outcome.graph,
                 rawXml,
-                diagnostics,
+                diagnostics: outcome.diagnostics,
             },
-            diagnostics,
+            index: outcome.index,
+            diagnostics: outcome.diagnostics,
         };
     } catch (error) {
         return { diagnostics: [diagnosticForFailure(error, "metadata", "odata-csdl")] };

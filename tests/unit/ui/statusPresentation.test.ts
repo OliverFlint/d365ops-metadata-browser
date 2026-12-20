@@ -17,9 +17,13 @@ describe("status presentation", () => {
         expect(presentStatus("error").tone).toBe("error");
     });
 
-    it("reports partial enrichment only when REST diagnostics are present", () => {
-        expect(presentEnrichment([]).label).toBe("Optional");
-        expect(presentEnrichment([{ source: "rest-metadata" }]).tone).toBe("warn");
-        expect(presentEnrichment([{ source: "odata-csdl" }]).label).toBe("Optional");
+    it("maps enrichment status to a labelled presentation", () => {
+        expect(presentEnrichment("idle").label).toBe("Not attempted");
+        expect(presentEnrichment("complete").label).toBe("Applied");
+        expect(presentEnrichment("complete").tone).toBe("ok");
+        expect(presentEnrichment("unavailable").label).toBe("Unavailable");
+        expect(presentEnrichment("unavailable").tone).toBe("warn");
+        expect(presentEnrichment("partial").label).toBe("Partial");
+        expect(presentEnrichment("loading").label).toBe("Loading");
     });
 });

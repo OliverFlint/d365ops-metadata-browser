@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Synthetic fixture for the F&O annotation vocabulary (Microsoft.Dynamics.OData.Core.V1).
+  Value shapes mirror a real capture (Bool / String / EnumMember / Collection) but the content is
+  invented. Includes one unrecognised term to assert unknown-annotation preservation.
+-->
+<edmx:Edmx Version="4.0" xmlns:edmx="http://docs.oasis-open.org/odata/ns/edmx">
+    <edmx:DataServices>
+        <Schema Namespace="Microsoft.Dynamics.DataEntities" Alias="D365" xmlns="http://docs.oasis-open.org/odata/ns/edm">
+            <EntityType Name="CustomerV3">
+                <Key>
+                    <PropertyRef Name="dataAreaId" />
+                    <PropertyRef Name="CustomerAccount" />
+                </Key>
+                <Annotation Term="Microsoft.Dynamics.OData.Core.V1.LabelId" String="@SYS13342" />
+                <Property Name="dataAreaId" Type="Edm.String" Nullable="false" MaxLength="4">
+                    <Annotation Term="Microsoft.Dynamics.OData.Core.V1.AXType">
+                        <EnumMember>Microsoft.Dynamics.OData.Core.V1.AXType/String</EnumMember>
+                    </Annotation>
+                    <Annotation Term="Microsoft.Dynamics.OData.Core.V1.IsRequired" Bool="true" />
+                    <Annotation Term="Microsoft.Dynamics.OData.Core.V1.IsReadOnly" Bool="true" />
+                </Property>
+                <Property Name="CustomerAccount" Type="Edm.String" Nullable="false" MaxLength="20">
+                    <Annotation Term="Microsoft.Dynamics.OData.Core.V1.LabelId" String="@SYS13343" />
+                    <Annotation Term="Microsoft.Dynamics.OData.Core.V1.AXType">
+                        <EnumMember>Microsoft.Dynamics.OData.Core.V1.AXType/String</EnumMember>
+                    </Annotation>
+                    <Annotation Term="Microsoft.Dynamics.OData.Core.V1.IsRequired" Bool="true" />
+                    <Annotation Term="Microsoft.Dynamics.OData.Core.V1.IsReadOnly" Bool="false" />
+                    <Annotation Term="Microsoft.Dynamics.OData.Core.V1.ConfigurationKeyEnabled" Bool="true" />
+                    <Annotation Term="Microsoft.Dynamics.OData.Core.V1.HelpTextId" String="@ENG150" />
+                </Property>
+                <Property Name="CurrencyCode" Type="Edm.String" MaxLength="3">
+                    <Annotation Term="Microsoft.Dynamics.OData.Core.V1.AllowEdit" Bool="false" />
+                    <Annotation Term="Microsoft.Dynamics.OData.Core.V1.AllowEditOnCreate" Bool="false" />
+                    <Annotation Term="Microsoft.Dynamics.OData.Core.V1.FieldLookup" String="ChartOfAccounts" />
+                    <Annotation Term="Microsoft.Dynamics.OData.Core.V1.LookupGroup">
+                        <Collection>
+                            <String>UserId</String>
+                            <String>Name</String>
+                            <String>ObjectID</String>
+                        </Collection>
+                    </Annotation>
+                </Property>
+                <Property Name="DeliveryCountryRegionId" Type="Edm.String" MaxLength="10">
+                    <Annotation Term="Microsoft.Dynamics.OData.Core.V1.CountryRegionCodes" String="IN" />
+                </Property>
+                <Property Name="DefaultDimensionDisplayValue" Type="Edm.String">
+                    <Annotation Term="Microsoft.Dynamics.OData.Core.V1.IsDimension" Bool="true" />
+                    <Annotation Term="Microsoft.Dynamics.OData.Core.V1.IsDynamicDimension" Bool="true" />
+                    <Annotation Term="Microsoft.Dynamics.OData.Core.V1.DimensionRelation" String="DimensionSet" />
+                    <Annotation Term="Microsoft.Dynamics.OData.Core.V1.DimensionLegalEntityProperty" String="dataAreaId" />
+                    <Annotation Term="Microsoft.Dynamics.OData.Core.V1.DimensionTypeProperty" String="DimensionType" />
+                    <Annotation Term="Contoso.Custom.V1.InventorySensitive" Bool="true" />
+                </Property>
+            </EntityType>
+            <EntityContainer Name="Default">
+                <EntitySet Name="CustomersV3" EntityType="Microsoft.Dynamics.DataEntities.CustomerV3" />
+            </EntityContainer>
+        </Schema>
+    </edmx:DataServices>
+</edmx:Edmx>

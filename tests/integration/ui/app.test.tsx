@@ -171,4 +171,44 @@ describe("App shell", () => {
         expect(await screen.findByRole("alert")).toBeTruthy();
         expect(screen.getByText(/Stale data/)).toBeTruthy();
     });
+
+    it("opens each object in its own tab and reuses an already-open tab", async () => {
+        const user = userEvent.setup();
+        renderApp();
+        await screen.findByText("Data entities");
+
+        await user.click(screen.getByRole("treeitem", { name: "CustomersV3" }));
+        const tablist = await screen.findByRole("tablist", { name: "Open objects" });
+        expect(within(tablist).getAllByRole("tab")).toHaveLength(1);
+        expect(within(tablist).getByRole("tab", { name: "CustomersV3" })).toBeTruthy();
+
+        // Selecting the same object again switches to the existing tab instead of adding one.
+        await user.click(screen.getByRole("treeitem", { name: "CustomersV3" }));
+        expect(within(tablist).getAllByRole("tab")).toHaveLength(1);
+
+        // A different object opens a second tab.
+        await user.click(screen.getByRole("treeitem", { name: "CustomerV3" }));
+        expect(within(tablist).getAllByRole("tab")).toHaveLength(2);
+        expect(await screen.findByRole("heading", { level: 2, name: "CustomerV3" })).toBeTruthy();
+
+        // Switching back to the first tab restores that object's detail.
+        await user.click(within(tablist).getByRole("tab", { name: "CustomersV3" }));
+        expect(await screen.findByRole("heading", { level: 2, name: "CustomersV3" })).toBeTruthy();
+    });
+
+    it("closes a tab and activates a remaining one", async () => {
+        const user = userEvent.setup();
+        renderApp();
+        await screen.findByText("Data entities");
+
+        await user.click(screen.getByRole("treeitem", { name: "CustomersV3" }));
+        await user.click(screen.getByRole("treeitem", { name: "CustomerV3" }));
+        const tablist = await screen.findByRole("tablist", { name: "Open objects" });
+        expect(within(tablist).getAllByRole("tab")).toHaveLength(2);
+
+        await user.click(within(tablist).getByRole("button", { name: "Close CustomerV3 tab" }));
+
+        expect(within(tablist).getAllByRole("tab")).toHaveLength(1);
+        expect(await screen.findByRole("heading", { level: 2, name: "CustomersV3" })).toBeTruthy();
+    });
 });

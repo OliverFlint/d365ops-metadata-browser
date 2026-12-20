@@ -1,23 +1,18 @@
 import { allObjects, findById } from "@/metadata/model";
-import type {
-    EntitySetMetadata,
-    EntityTypeMetadata,
-    ComplexTypeMetadata,
-    EnumTypeMetadata,
-    MetadataGraph,
-    MetadataObject,
-    MetadataSource,
-    OperationMetadata,
-    PropertyMetadata,
-} from "@/metadata/model";
+import type { MetadataGraph, MetadataSource } from "@/metadata/model";
+import { buildObjectView } from "./exportView";
+import type { ExportObjectView } from "./exportView";
 
 /**
  * Export service (design section 10). Pure and deterministic apart from explicit snapshot
  * metadata such as the generation timestamp.
  *
- * Ownership: "Host Integration & Data Services" workstream. Output contains schema only: never
- * credentials, tokens or business record values. CSV cells are protected against spreadsheet
- * formula/delimiter injection and Markdown cells against table delimiters and control characters.
+ * Output mirrors what the detail panel and its tabs display for the selected object (overview,
+ * keys, fields with the recognised F&O annotation columns, navigation and bindings, enum members,
+ * operation parameters and related operations). A catalogue export contains one such view per
+ * object. Output contains schema only: never credentials, tokens or business record values. CSV
+ * cells are protected against spreadsheet formula/delimiter injection and Markdown cells against
+ * table delimiters and control characters.
  */
 
 export type ExportFormat = "json" | "csv" | "markdown";
@@ -39,6 +34,10 @@ export interface ExportRequest {
     environmentUrl?: string;
     /** Set true to include the environment identifier in the export. Defaults to false. */
     includeEnvironment?: boolean;
+    /** Raw CSDL document, included only when `includeRaw` is set. */
+    rawXml?: string;
+    /** Set true to append the raw CSDL document (the Raw metadata tab). Defaults to false. */
+    includeRaw?: boolean;
 }
 
 export interface ExportResult {
@@ -47,7 +46,7 @@ export interface ExportResult {
     mimeType: string;
 }
 
-const EXPORT_VERSION = "1.1.0";
+const EXPORT_VERSION = "1.2.0";
 
 const MIME: Record<ExportFormat, string> = {
     json: "application/json",
@@ -66,24 +65,36 @@ export function exportMetadata(request: ExportRequest): ExportResult {
 }
 
 function serialise(request: ExportRequest): string {
-    const objects = scopedObjects(request);
+    const views = scopedViews(request);
     switch (request.format) {
         case "json":
-            return toJson(request, objects);
+            return toJson(request, views);
         case "csv":
-            return toCsv(objects);
+            return toCsv(views);
         case "markdown":
-            return toMarkdown(request, objects);
+            return toMarkdown(request, views);
     }
 }
 
-function scopedObjects(request: ExportRequest): MetadataObject[] {
-    if (request.scope.kind === "catalogue") return allObjects(request.graph);
+function scopedViews(request: ExportRequest): ExportObjectView[] {
+    if (request.scope.kind === "catalogue") return allObjects(request.graph).map((object) => buildObjectView(request.graph, object));
     const target = findById(request.graph, request.scope.id);
-    return target ? [target] : [];
+    return target ? [buildObjectView(request.graph, target)] : [];
 }
 
-function toJson(request: ExportRequest, objects: MetadataObject[]): string {
+function includeRaw(request: ExportRequest): boolean {
+    return request.includeRaw === true && typeof request.rawXml === "string" && request.rawXml.length > 0;
+}
+
+function collectSources(views: ExportObjectView[]): MetadataSource[] {
+    const seen = new Set<MetadataSource>();
+    for (const view of views) {
+        for (const source of view.provenance) seen.add(source);
+    }
+    return [...seen].sort();
+}
+
+function toJson(request: ExportRequest, views: ExportObjectView[]): string {
     const includeEnvironment = request.includeEnvironment === true && Boolean(request.environmentUrl);
     return JSON.stringify(
         {
@@ -93,76 +104,127 @@ function toJson(request: ExportRequest, objects: MetadataObject[]): string {
             scope: request.scope,
             environmentUrl: includeEnvironment ? request.environmentUrl : undefined,
             provenance: {
-                sources: collectSources(objects),
-                objectCount: objects.length,
+                sources: collectSources(views),
+                objectCount: views.length,
             },
-            objects,
+            objects: views,
             diagnostics: request.graph.diagnostics,
+            rawMetadata: includeRaw(request) ? request.rawXml : undefined,
         },
         null,
         2,
     );
 }
 
-function collectSources(objects: MetadataObject[]): MetadataSource[] {
-    const seen = new Set<MetadataSource>();
-    for (const object of objects) {
-        for (const source of object.provenance) seen.add(source);
+/* ---------- CSV ---------- */
+
+const CSV_HEADER = [
+    "section",
+    "object",
+    "field",
+    "type",
+    "isCollection",
+    "key",
+    "declared",
+    "requiredFno",
+    "readOnlyFno",
+    "nullable",
+    "maxLength",
+    "precision",
+    "scale",
+    "declaredIn",
+    "partner",
+    "value",
+    "annotations",
+] as const;
+
+type CsvRow = Partial<Record<(typeof CSV_HEADER)[number], string>>;
+
+function toCsv(views: ExportObjectView[]): string {
+    const lines: string[] = [CSV_HEADER.join(",")];
+    for (const view of views) {
+        for (const row of rowsForView(view)) lines.push(csvLine(row));
     }
-    return [...seen].sort();
+    return lines.join("\r\n");
 }
 
-const CSV_HEADER = ["kind", "entitySet", "entityType", "field", "type", "isCollection", "key", "nullable", "maxLength", "precision", "scale"];
-
-function toCsv(objects: MetadataObject[]): string {
-    const rows: string[][] = [CSV_HEADER];
-    for (const object of objects) {
-        switch (object.kind) {
-            case "entitySet":
-                rows.push(["entitySet", object.name, object.entityType, "", "", "", "", "", "", "", ""]);
-                break;
-            case "entityType":
-                for (const property of object.properties) rows.push(fieldRow(object, property));
-                for (const navigation of object.navigationProperties) {
-                    rows.push(["navigation", "", object.name, navigation.name, navigation.target.qualifiedName, String(navigation.target.isCollection), "", bool(navigation.nullable), "", "", ""]);
-                }
-                break;
-            case "complexType":
-                for (const property of object.properties) rows.push(fieldRow(object, property));
-                break;
-            case "enumType":
-                for (const member of object.members) rows.push(["enumMember", "", object.name, member.name, String(member.value), "", "", "", "", "", ""]);
-                break;
-            case "action":
-            case "function":
-                for (const parameter of object.parameters) {
-                    rows.push([parameter.bindingType ? "bindingParameter" : "parameter", "", object.name, parameter.name, parameter.type.qualifiedName, String(parameter.type.isCollection), "", bool(parameter.nullable), "", "", ""]);
-                }
-                break;
-        }
+function rowsForView(view: ExportObjectView): CsvRow[] {
+    const rows: CsvRow[] = [];
+    rows.push({ section: "object", object: view.qualifiedName, field: view.name, type: view.kind, declaredIn: view.namespace ?? "" });
+    for (const entry of view.overview) rows.push({ section: "overview", object: view.qualifiedName, field: entry.label, value: entry.value });
+    for (const key of view.keys ?? []) {
+        rows.push({ section: "key", object: view.qualifiedName, field: key.name, type: key.type, key: "yes", declared: key.declared });
     }
-    return rows.map((row) => row.map(csvCell).join(",")).join("\r\n");
+    for (const field of view.fields ?? []) {
+        rows.push({
+            section: "field",
+            object: view.qualifiedName,
+            field: field.name,
+            type: field.type,
+            isCollection: bool(field.isCollection),
+            key: field.isKey ? "yes" : "",
+            requiredFno: flag(field.fnoRequired),
+            readOnlyFno: flag(field.fnoReadOnly),
+            nullable: bool(field.nullable),
+            maxLength: field.maxLength === undefined ? "" : String(field.maxLength),
+            precision: field.precision === undefined ? "" : String(field.precision),
+            scale: field.scale === undefined ? "" : String(field.scale),
+            declaredIn: field.declaredIn ?? "",
+            annotations: field.fnoAnnotations.map((entry) => `${entry.label}: ${entry.value}`).join("; "),
+        });
+    }
+    for (const navigation of view.navigation ?? []) {
+        rows.push({
+            section: "navigation",
+            object: view.qualifiedName,
+            field: navigation.name,
+            type: navigation.target,
+            isCollection: bool(navigation.isCollection),
+            nullable: bool(navigation.nullable),
+            partner: navigation.partner ?? "",
+            value: navigation.constraints.map((constraint) => `${constraint.property} -> ${constraint.referencedProperty}`).join(", "),
+        });
+    }
+    for (const binding of view.navigationBindings ?? []) {
+        rows.push({ section: "navigationBinding", object: view.qualifiedName, field: binding.path, value: binding.target });
+    }
+    for (const member of view.members ?? []) {
+        rows.push({ section: "enumMember", object: view.qualifiedName, field: member.name, value: member.value, annotations: summariseAnnotations(member.annotations) });
+    }
+    for (const parameter of view.parameters ?? []) {
+        rows.push({
+            section: "parameter",
+            object: view.qualifiedName,
+            field: parameter.name,
+            type: parameter.type,
+            isCollection: bool(parameter.isCollection),
+            nullable: bool(parameter.nullable),
+            value: parameter.isBinding ? "bindingParameter" : "",
+        });
+    }
+    for (const operation of view.relatedOperations ?? []) {
+        rows.push({ section: "relatedOperation", object: view.qualifiedName, field: operation.name, value: operation.kind });
+    }
+    for (const annotation of view.annotations) {
+        rows.push({ section: "annotation", object: view.qualifiedName, field: annotation.term, value: `${annotation.label}: ${annotation.value}`, declaredIn: annotation.vocabulary });
+    }
+    return rows;
 }
 
-function fieldRow(type: EntityTypeMetadata | ComplexTypeMetadata, property: PropertyMetadata): string[] {
-    const isKey = type.kind === "entityType" && type.effectiveKeys.includes(property.name);
-    return [
-        "field",
-        "",
-        type.name,
-        property.name,
-        property.type.qualifiedName,
-        String(property.type.isCollection),
-        isKey ? "yes" : "",
-        bool(property.nullable),
-        property.maxLength === undefined ? "" : String(property.maxLength),
-        property.precision === undefined ? "" : String(property.precision),
-        property.scale === undefined ? "" : String(property.scale),
-    ];
+function csvLine(row: CsvRow): string {
+    return CSV_HEADER.map((key) => csvCell(row[key] ?? "")).join(",");
+}
+
+function summariseAnnotations(annotations: ExportObjectView["annotations"]): string {
+    return annotations.map((annotation) => `${annotation.label}: ${annotation.value}`).join("; ");
 }
 
 function bool(value: boolean | undefined): string {
     return value === undefined ? "" : String(value);
+}
+
+function flag(value: boolean | undefined): string {
+    return value === undefined ? "" : value ? "Yes" : "No";
 }
 
 /** Escape spreadsheet-formula and delimiter characters so cells cannot be interpreted as formulas. */
@@ -174,103 +236,118 @@ function csvCell(value: string): string {
     return text;
 }
 
-function toMarkdown(request: ExportRequest, objects: MetadataObject[]): string {
+/* ---------- Markdown ---------- */
+
+function toMarkdown(request: ExportRequest, views: ExportObjectView[]): string {
     const includeEnvironment = request.includeEnvironment === true && Boolean(request.environmentUrl);
-    const lines: string[] = [
-        "# Operations metadata export",
-        "",
-        `Generated: ${sanitiseText(request.generatedAt ?? new Date().toISOString())}`,
-        `Scope: ${request.scope.kind}`,
-    ];
+    const lines: string[] = ["# Operations metadata export", "", `Generated: ${sanitiseText(request.generatedAt ?? new Date().toISOString())}`, `Scope: ${request.scope.kind}`];
     if (includeEnvironment) lines.push(`Environment: ${sanitiseText(request.environmentUrl ?? "")}`);
     lines.push("");
 
-    for (const object of objects) {
-        lines.push(`## ${sanitiseText(object.kind)}: ${sanitiseText(object.qualifiedName)}`, "");
-        switch (object.kind) {
-            case "entitySet":
-                markdownEntitySet(lines, object);
-                break;
-            case "entityType":
-                markdownEntityType(lines, object);
-                break;
-            case "complexType":
-                markdownComplexType(lines, object);
-                break;
-            case "enumType":
-                markdownEnumType(lines, object);
-                break;
-            case "action":
-            case "function":
-                markdownOperation(lines, object);
-                break;
-        }
+    for (const view of views) {
+        lines.push(`## ${sanitiseText(view.kind)}: ${sanitiseText(view.qualifiedName)}`, "");
+        markdownOverview(lines, view);
+        markdownKeys(lines, view);
+        markdownFields(lines, view);
+        markdownNavigation(lines, view);
+        markdownBindings(lines, view);
+        markdownMembers(lines, view);
+        markdownParameters(lines, view);
+        markdownRelatedOperations(lines, view);
+        markdownAnnotations(lines, view);
     }
+
+    if (includeRaw(request)) {
+        lines.push("## Raw metadata (CSDL)", "", "```xml", request.rawXml ?? "", "```", "");
+    }
+
     return lines.join("\n");
 }
 
-function markdownEntitySet(lines: string[], object: EntitySetMetadata): void {
-    lines.push(`- Endpoint: \`/data/${mdCell(object.relativeEndpoint)}\``);
-    lines.push(`- Entity type: \`${mdCell(object.entityType)}\``);
-    if (object.internalName) lines.push(`- Internal name: \`${mdCell(object.internalName)}\``);
-    if (object.navigationBindings.length > 0) {
-        lines.push("", "| Navigation | Target |", "| --- | --- |");
-        for (const binding of object.navigationBindings) lines.push(`| ${mdCell(binding.path)} | ${mdCell(binding.target)} |`);
-    }
+function markdownOverview(lines: string[], view: ExportObjectView): void {
+    if (view.overview.length === 0) return;
+    lines.push("### Overview", "");
+    for (const entry of view.overview) lines.push(`- ${sanitiseText(entry.label)}: ${mdCell(entry.value)}`);
     lines.push("");
 }
 
-function markdownEntityType(lines: string[], object: EntityTypeMetadata): void {
-    if (object.baseType) lines.push(`- Base type: \`${mdCell(object.baseType)}\``);
-    lines.push(`- Keys: ${object.effectiveKeys.map((key) => `\`${mdCell(key)}\``).join(", ") || "none"}`, "");
-    lines.push("| Field | Type | Collection | Key | Nullable | Max length | Precision | Scale |", "| --- | --- | --- | --- | --- | --- | --- | --- |");
-    for (const property of object.properties) {
+function markdownKeys(lines: string[], view: ExportObjectView): void {
+    if (!view.keys || view.keys.length === 0) return;
+    lines.push("### Keys", "", "| # | Key field | Type | Declared |", "| --- | --- | --- | --- |");
+    for (const key of view.keys) lines.push(`| ${key.order} | ${mdCell(key.name)} | ${mdCell(key.type)} | ${key.declared} |`);
+    lines.push("");
+}
+
+function markdownFields(lines: string[], view: ExportObjectView): void {
+    if (!view.fields || view.fields.length === 0) return;
+    lines.push(
+        "### Fields",
+        "",
+        "| Field | Type | Collection | Key | Nullable | Max length | Precision | Scale | Declared in | Required (F&O) | Read-only | F&O annotations |",
+        "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+    );
+    for (const field of view.fields) {
         lines.push(
-            `| ${mdCell(property.name)} | ${mdCell(property.type.qualifiedName)} | ${property.type.isCollection ? "yes" : ""} | ${
-                object.effectiveKeys.includes(property.name) ? "yes" : ""
-            } | ${property.nullable === false ? "no" : "yes"} | ${property.maxLength === undefined ? "" : mdCell(String(property.maxLength))} | ${
-                property.precision === undefined ? "" : mdCell(String(property.precision))
-            } | ${property.scale === undefined ? "" : mdCell(String(property.scale))} |`,
+            `| ${mdCell(field.name)} | ${mdCell(field.type)} | ${field.isCollection ? "yes" : ""} | ${field.isKey ? "yes" : ""} | ${
+                field.nullable === false ? "no" : field.nullable === true ? "yes" : "unspecified"
+            } | ${field.maxLength === undefined ? "" : mdCell(String(field.maxLength))} | ${field.precision === undefined ? "" : String(field.precision)} | ${
+                field.scale === undefined ? "" : mdCell(String(field.scale))
+            } | ${field.declaredIn ? mdCell(field.declaredIn) : ""} | ${flag(field.fnoRequired)} | ${flag(field.fnoReadOnly)} | ${
+                field.fnoAnnotations.length === 0 ? "" : field.fnoAnnotations.map((entry) => mdCell(`${entry.label}: ${entry.value}`)).join("; ")
+            } |`,
         );
     }
-    markdownNavigation(lines, object);
     lines.push("");
 }
 
-function markdownComplexType(lines: string[], object: ComplexTypeMetadata): void {
-    if (object.baseType) lines.push(`- Base type: \`${mdCell(object.baseType)}\``, "");
-    lines.push("| Field | Type | Collection | Nullable |", "| --- | --- | --- | --- |");
-    for (const property of object.properties) {
-        lines.push(`| ${mdCell(property.name)} | ${mdCell(property.type.qualifiedName)} | ${property.type.isCollection ? "yes" : ""} | ${property.nullable === false ? "no" : "yes"} |`);
+function markdownNavigation(lines: string[], view: ExportObjectView): void {
+    if (!view.navigation || view.navigation.length === 0) return;
+    lines.push("### Navigation", "", "| Navigation | Target | Cardinality | Partner | Constraints |", "| --- | --- | --- | --- | --- |");
+    for (const navigation of view.navigation) {
+        const constraints = navigation.constraints.length === 0 ? "" : navigation.constraints.map((constraint) => `${constraint.property} → ${constraint.referencedProperty}`).join(", ");
+        lines.push(`| ${mdCell(navigation.name)} | ${mdCell(navigation.target)} | ${navigation.isCollection ? "Collection" : "Single"} | ${navigation.partner ? mdCell(navigation.partner) : ""} | ${mdCell(constraints)} |`);
     }
-    markdownNavigation(lines, object);
     lines.push("");
 }
 
-function markdownNavigation(lines: string[], object: EntityTypeMetadata | ComplexTypeMetadata): void {
-    if (object.navigationProperties.length === 0) return;
-    lines.push("", "| Navigation | Target | Collection | Partner |", "| --- | --- | --- | --- |");
-    for (const navigation of object.navigationProperties) {
-        lines.push(`| ${mdCell(navigation.name)} | ${mdCell(navigation.target.qualifiedName)} | ${navigation.target.isCollection ? "yes" : ""} | ${navigation.partner ? mdCell(navigation.partner) : ""} |`);
-    }
-}
-
-function markdownEnumType(lines: string[], object: EnumTypeMetadata): void {
-    lines.push(`- Underlying type: \`${mdCell(object.underlyingType ?? "unknown")}\``);
-    lines.push(`- Flags: ${object.isFlags ? "yes" : "no"}`, "");
-    lines.push("| Member | Value |", "| --- | --- |");
-    for (const member of object.members) lines.push(`| ${mdCell(member.name)} | ${mdCell(String(member.value))} |`);
+function markdownBindings(lines: string[], view: ExportObjectView): void {
+    if (!view.navigationBindings || view.navigationBindings.length === 0) return;
+    lines.push("### Navigation bindings", "", "| Path | Target |", "| --- | --- |");
+    for (const binding of view.navigationBindings) lines.push(`| ${mdCell(binding.path)} | ${mdCell(binding.target)} |`);
     lines.push("");
 }
 
-function markdownOperation(lines: string[], object: OperationMetadata): void {
-    lines.push(`- Bound: ${object.isBound ? "yes" : "no"}`);
-    if (object.bindingType) lines.push(`- Binding type: \`${mdCell(object.bindingType.qualifiedName)}\``);
-    if (object.returnType) lines.push(`- Return type: \`${mdCell(object.returnType.qualifiedName)}\``);
-    lines.push("", "| Parameter | Type | Collection | Nullable |", "| --- | --- | --- | --- |");
-    for (const parameter of object.parameters) {
-        lines.push(`| ${mdCell(parameter.name)} | ${mdCell(parameter.type.qualifiedName)} | ${parameter.type.isCollection ? "yes" : ""} | ${parameter.nullable === false ? "no" : "yes"} |`);
+function markdownMembers(lines: string[], view: ExportObjectView): void {
+    if (!view.members || view.members.length === 0) return;
+    lines.push("### Members", "", "| Member | Value |", "| --- | --- |");
+    for (const member of view.members) lines.push(`| ${mdCell(member.name)} | ${mdCell(member.value)} |`);
+    lines.push("");
+}
+
+function markdownParameters(lines: string[], view: ExportObjectView): void {
+    if (!view.parameters || view.parameters.length === 0) return;
+    lines.push("### Parameters", "", "| Parameter | Type | Collection | Nullable | Binding |", "| --- | --- | --- | --- | --- |");
+    for (const parameter of view.parameters) {
+        lines.push(
+            `| ${mdCell(parameter.name)} | ${mdCell(parameter.type)} | ${parameter.isCollection ? "yes" : ""} | ${
+                parameter.nullable === false ? "no" : parameter.nullable === true ? "yes" : "unspecified"
+            } | ${parameter.isBinding ? "bindingParameter" : ""} |`,
+        );
     }
+    lines.push("");
+}
+
+function markdownRelatedOperations(lines: string[], view: ExportObjectView): void {
+    if (!view.relatedOperations || view.relatedOperations.length === 0) return;
+    lines.push("### Related operations", "");
+    for (const operation of view.relatedOperations) lines.push(`- ${mdCell(operation.name)} (${operation.kind})`);
+    lines.push("");
+}
+
+function markdownAnnotations(lines: string[], view: ExportObjectView): void {
+    if (view.annotations.length === 0) return;
+    lines.push("### Annotations", "", "| Annotation | Value | Vocabulary |", "| --- | --- | --- |");
+    for (const annotation of view.annotations) lines.push(`| ${mdCell(annotation.label)} | ${annotation.value ? mdCell(annotation.value) : ""} | ${annotation.vocabulary} |`);
     lines.push("");
 }
 

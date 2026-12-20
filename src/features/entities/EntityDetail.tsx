@@ -24,11 +24,18 @@ interface EntityDetailProps {
     graph: MetadataGraph;
     rawXml: string;
     focusField: string | null;
+    section: string | null;
+    onSectionChange: (section: string) => void;
     onNavigate: (id: string) => void;
 }
 
-export function EntityDetail({ object, graph, rawXml, focusField, onNavigate }: EntityDetailProps): JSX.Element {
-    const [activeTab, setActiveTab] = useState(focusField ? "fields" : "overview");
+export function EntityDetail({ object, graph, rawXml, focusField, section, onSectionChange, onNavigate }: EntityDetailProps): JSX.Element {
+    const [activeTab, setActiveTab] = useState(section ?? (focusField ? "fields" : "overview"));
+
+    const changeTab = (id: string): void => {
+        setActiveTab(id);
+        onSectionChange(id);
+    };
 
     const typeIndex = useMemo(() => buildTypeIndex(graph), [graph]);
     const entityType = useMemo(() => resolveEntityType(object, graph), [object, graph]);
@@ -51,7 +58,7 @@ export function EntityDetail({ object, graph, rawXml, focusField, onNavigate }: 
                 </div>
             </header>
 
-            <Tabs tabs={TABS} activeId={activeTab} onChange={setActiveTab} ariaLabel={`${object.name} views`} />
+            <Tabs tabs={TABS} activeId={activeTab} onChange={changeTab} ariaLabel={`${object.name} views`} />
 
             {activeTab === "overview" ? (
                 <div className="detail__panel" role="tabpanel" id="tabpanel-overview" aria-labelledby="tab-overview">
@@ -83,33 +90,35 @@ export function EntityDetail({ object, graph, rawXml, focusField, onNavigate }: 
                     {keys.length === 0 ? (
                         <p className="muted">No keys are declared for this type.</p>
                     ) : (
-                        <table className="data-table">
-                            <thead>
-                                <tr>
-                                    <th scope="col">#</th>
-                                    <th scope="col">Key field</th>
-                                    <th scope="col">Type</th>
-                                    <th scope="col">Declared</th>
-                                    <th scope="col">Copy</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {keys.map((key, index) => {
-                                    const property = entityType?.properties.find((candidate) => candidate.name === key);
-                                    return (
-                                        <tr key={key}>
-                                            <td>{index + 1}</td>
-                                            <th scope="row">{key}</th>
-                                            <td>{property ? formatType(property.type) : "Unspecified"}</td>
-                                            <td>{declaredKeys.has(key) ? "On this type" : "Inherited"}</td>
-                                            <td>
-                                                <CopyButton value={key} label="Copy" title={`Copy key field "${key}"`} />
-                                            </td>
-                                        </tr>
-                                    );
-                                })}
-                            </tbody>
-                        </table>
+                        <div className="table-scroll">
+                            <table className="data-table">
+                                <thead>
+                                    <tr>
+                                        <th scope="col">#</th>
+                                        <th scope="col">Key field</th>
+                                        <th scope="col">Type</th>
+                                        <th scope="col">Declared</th>
+                                        <th scope="col">Copy</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {keys.map((key, index) => {
+                                        const property = entityType?.properties.find((candidate) => candidate.name === key);
+                                        return (
+                                            <tr key={key}>
+                                                <td>{index + 1}</td>
+                                                <th scope="row">{key}</th>
+                                                <td>{property ? formatType(property.type) : "Unspecified"}</td>
+                                                <td>{declaredKeys.has(key) ? "On this type" : "Inherited"}</td>
+                                                <td>
+                                                    <CopyButton value={key} label="Copy" title={`Copy key field "${key}"`} />
+                                                </td>
+                                            </tr>
+                                        );
+                                    })}
+                                </tbody>
+                            </table>
+                        </div>
                     )}
                 </div>
             ) : null}
