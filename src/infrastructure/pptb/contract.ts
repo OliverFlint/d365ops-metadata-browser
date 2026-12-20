@@ -35,6 +35,11 @@ export interface OperationsMetadataTransport {
     getConnection(): Promise<OperationsConnectionContext | null>;
     /** GET a path relative to `/data`. */
     get(path: string, options?: MetadataRequestOptions): Promise<MetadataResponse>;
+    /**
+     * Optional: retrieve the OData service document (`GET /data/`). When the host exposes a
+     * dedicated call this maps to it; callers must fall back to `get("")` when absent.
+     */
+    getServiceDocument?(): Promise<MetadataResponse>;
     /** Subscribe to host connection changes. Returns an unsubscribe function. */
     onConnectionChanged(handler: () => void): () => void;
 }
@@ -58,4 +63,33 @@ export class TransportError extends Error {
 
 export function isTransportError(value: unknown): value is TransportError {
     return value instanceof TransportError;
+}
+
+/**
+ * Coarse failure category used to decide retry/backoff and how to report optional endpoints.
+ * Distinguishes authentication, authorisation, throttling, server, missing/unsupported and
+ * connectivity failures (design section 8.2).
+ */
+export type TransportFailureKind = "auth" | "forbidden" | "notFound" | "unsupported" | "throttled" | "server" | "network" | "unknown";
+
+export function classifyTransportError(error: unknown): TransportFailureKind {
+    const raw = isTransportError(error) ? error.status : (error as { status?: unknown } | null | undefined)?.status;
+    const status = typeof raw === "number" ? raw : typeof raw === "string" && raw.trim() !== "" ? Number(raw) : undefined;
+    if (status === undefined || !Number.isFinite(status) || status <= 0) return "network";
+    if (status === 401) return "auth";
+    if (status === 403) return "forbidden";
+    if (status === 404) return "notFound";
+    if (status === 405 || status === 501) return "unsupported";
+    if (status === 429) return "throttled";
+    if (status >= 500 && status <= 599) return "server";
+    return "unknown";
+}
+
+/**
+ * True when an error means an optional endpoint is simply not available or not permitted, so
+ * the core OData browser must keep working and report partial availability rather than fail.
+ */
+export function isOptionalEndpointUnavailable(error: unknown): boolean {
+    const kind = classifyTransportError(error);
+    return kind === "notFound" || kind === "unsupported" || kind === "forbidden" || kind === "auth";
 }
