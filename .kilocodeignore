@@ -33,3 +33,7 @@ logs/
 .azure/
 .ssh/
 .aws/
+
+# Agent Manager runtime state (relative to the repository root)
+/.kilo/agent-manager.json
+/.kilo/worktrees/
