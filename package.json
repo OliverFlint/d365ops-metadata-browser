@@ -30,8 +30,11 @@
         "typecheck": "tsc --noEmit",
         "test": "vitest run",
         "test:watch": "vitest",
+        "validate": "pptb-validate",
+        "perf": "vitest run tests/integration/perf",
         "wp0:smoke": "vitest run tests/integration/live/metadata-capture.smoke.test.ts",
         "wp0:sanitize": "node scripts/sanitize-csdl.mjs",
+        "wp0:curate": "node scripts/curate-csdl.mjs",
         "wp0:generate": "node scripts/generate-large-fixture.mjs",
         "lint": "eslint . --ext .ts,.tsx --max-warnings 0"
     },
@@ -43,6 +46,7 @@
         "zustand": "^4.5.5"
     },
     "devDependencies": {
+        "@pptb/types": "^1.2.8",
         "@testing-library/dom": "^10.4.0",
         "@testing-library/react": "^16.0.1",
         "@testing-library/user-event": "^14.5.2",

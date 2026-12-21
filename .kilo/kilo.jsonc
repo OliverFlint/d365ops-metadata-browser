@@ -117,7 +117,7 @@
       ".env.example": "allow",
       "**/.env.example": "allow"
     },
-    "external_directory": "allow",
+    "external_directory": "deny",
     "bash": "ask",
     "grep": "ask",
     "webfetch": "ask",
