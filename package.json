@@ -1,14 +1,15 @@
 {
-    "name": "pptb-operations-metadata-browser",
-    "version": "0.1.0",
+    "name": "@oliverflint/operations-metadata-browser",
+    "version": "1.0.0",
     "displayName": "Operations Metadata Browser",
     "description": "Read-only browser for Dynamics 365 Finance & Operations integration metadata exposed through the Power Platform ToolBox Operations provider.",
-    "author": "Operations Metadata Browser contributors",
+    "author": "Oliver Flint",
     "license": "MIT",
     "icon": "icon.svg",
     "contributors": [
         {
-            "name": "Operations Metadata Browser contributors"
+            "name": "Oliver Flint",
+            "url": "https://www.npmjs.com/~oliverflint"
         }
     ],
     "configurations": {
@@ -23,6 +24,9 @@
         ]
     },
     "type": "module",
+    "overrides": {
+        "tar": "^8.1.10"
+    },
     "scripts": {
         "dev": "vite",
         "build": "tsc --noEmit && vite build",
@@ -40,7 +44,7 @@
     },
     "dependencies": {
         "@tanstack/react-virtual": "^3.10.8",
-        "fast-xml-parser": "^4.4.1",
+        "fast-xml-parser": "^5.12.1",
         "react": "^18.3.1",
         "react-dom": "^18.3.1",
         "zustand": "^4.5.5"
@@ -53,10 +57,10 @@
         "@types/node": "^22.20.8",
         "@types/react": "^18.3.12",
         "@types/react-dom": "^18.3.1",
-        "@vitejs/plugin-react": "^4.3.3",
-        "jsdom": "^25.0.1",
+        "@vitejs/plugin-react": "^5.2.0",
+        "jsdom": "^31.3.0",
         "typescript": "^5.6.3",
-        "vite": "^5.4.10",
-        "vitest": "^2.1.4"
+        "vite": "^7.3.8",
+        "vitest": "^4.1.3"
     }
 }
